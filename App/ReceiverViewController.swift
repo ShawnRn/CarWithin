@@ -1064,6 +1064,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         tailingCardHelp = configureConnectionCard(tailingCard, title: CWL("台铃 4.3 寸连接"), symbol: "scooter", color: .systemOrange,
             instructions: CWL("iPhone 加入仪表的 Wi-Fi，打开仪表投屏，再启动本机 CarPlay。画面在仪表上显示，操作在 iPhone 上完成。"),
             status: tailingCardStatus, cardTitle: tailingCardTitle)
+        tailingCardTitle.numberOfLines = 0
         tailingCard.addArrangedSubview(yadeaCalibrationButton)
         let tailingSettings = UIButton(type: .system)
         tailingSettings.configuration = .tinted()
