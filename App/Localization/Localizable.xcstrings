@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "（实验）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " (Experimental)"
+          }
+        }
+      }
+    },
     "雅迪": {
       "extractionState": "manual",
       "localizations": {

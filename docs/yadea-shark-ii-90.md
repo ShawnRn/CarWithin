@@ -11,6 +11,6 @@ CarPlay 初始画布为 960×384。JPEG 输出按仪表回报的尺寸和帧率�
 
 ## 验证范围
 
-实验档包含白鲨二代 90 和通用雅迪 4.3、5、6、7 寸档。白鲨二代 90 的首轮实车验收需记录仪表固件版本，并逐项验证校准图、CarPlay 导航布局、手机锁屏续投、仪表断电重连和声音路径。车把控制、独立骑行表盘和 Android 雅迪输出暂无此分支的实车实现。
+实验档包含白鲨二代 90 和通用雅迪 4.3、5、6、7 寸档。白鲨二代 90 的首轮实车验收需记录仪表固件版本，并逐项验证校准图、CarPlay 导航布局、手机锁屏续投、仪表断电重连和声音路径。本分支尚未加入车把控制、独立骑行表盘和 Android 雅迪输出。
 
 [车型官方配置](https://yadea.com.cn/mob/model-details/sharkII/)确认支持投屏导航，[90-M 公开配置](https://g.pconline.com.cn/product/electrombile/pk_2861611.html)列出 6 寸 TFT。画布规格参考 [YadaFlow iOS 1.0.2](https://github.com/BanananaKK/YadaFlow/releases/tag/YadaFlow_iOS_1.0.2)，握手和 JPEG 封包字段参考 [korzhao 的雅迪协议说明](https://github.com/korzhao/CarWithin/blob/1405ad0e8d5b8ce6f17e99cb4c8faf52bf6bb228/docs/yadea-adaptation.md)及其注明的 [HyperCar](https://github.com/fw867/hypercar)。本分支使用 CarWithin 现有声明式协议引擎和 UI。
