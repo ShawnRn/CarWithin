@@ -216,7 +216,7 @@ python3 -m json.tool mybrand.model.cwprofile
 
 ```sh
 swiftc -parse-as-library \
-  App/{VehiclePreset,VehiclePresetDownload,DeclaredJPEGProtocol,TailingSocket,TailingProtocol,TailingDisplayProfile,Zeeho62MediaSize,NinebotUDPSocket}.swift \
+  App/{VehiclePreset,VehiclePresetDownload,YadeaInstrumentProfile,DeclaredJPEGProtocol,TailingSocket,TailingProtocol,TailingDisplayProfile,Zeeho62MediaSize,NinebotUDPSocket}.swift \
   Sources/TDSCarKitCore/{Binary,Localization}.swift \
   Tools/VehiclePresetSmoke.swift -o /tmp/carwithin-vehicle-presets
 /tmp/carwithin-vehicle-presets

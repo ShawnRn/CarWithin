@@ -8,6 +8,8 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 
 ![CarWithin 连接示意图：iPhone 本机显示，也可输出到浏览器、无线 CarLife、兼容仪表或实验性 AirPlay。](docs/images/carwithin-connections-zh.png)
 
+此开发分支新增 iOS 雅迪仪表实验档，优先适配白鲨二代 90。请见[连接与校准说明](docs/yadea-shark-ii-90.md)。
+
 ## 下载与安装
 
 **CarWithin 官方下载入口：** 请从本仓库的 GitHub Releases 下载。APK、IPA 和对应源码均以发布页附件为准。

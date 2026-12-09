@@ -5,6 +5,8 @@ import Foundation
 import VideoToolbox
 
 final class DeclaredJPEGOutput {
+    // Serialize teardown and setup so a previous session cannot end its replacement.
+    private let queue = DispatchQueue(label: "CarWithin.DeclaredJPEG")
     private var session: Session?
     private var overlay: CGImage?
     private var overlayConfiguration = ANTBMSCardConfiguration()
@@ -15,14 +17,16 @@ final class DeclaredJPEGOutput {
         session?.setBMSOverlay(image, configuration: configuration)
     }
 
-    func start(local: String, preset: VehiclePreset, state: @escaping (String) -> Void,
+    func start(local: String, preset: VehiclePreset, calibration: Bool = false,
+               onFailure: (() -> Void)? = nil, state: @escaping (String) -> Void,
                keyframe: @escaping () -> Void) {
         stop()
         guard let rules = preset.protocolRules, let controlPort = preset.controlPort,
               let videoPort = preset.videoPort else { return }
-        let next = Session(passthrough: rules.passthroughH264 == true, state: state, keyframe: keyframe)
+        let next = Session(queue: queue, passthrough: rules.passthroughH264 == true, calibration: calibration,
+                           onFailure: onFailure, state: state, keyframe: keyframe)
         session = next
-        next.setBMSOverlay(overlay, configuration: overlayConfiguration)
+        if !calibration { next.setBMSOverlay(overlay, configuration: overlayConfiguration) }
         next.connect(local: local, target: preset.address, control: controlPort, video: videoPort, rules: rules)
     }
 
@@ -38,7 +42,7 @@ final class DeclaredJPEGOutput {
     deinit { stop() }
 
     private final class Session: @unchecked Sendable {
-        private let queue = DispatchQueue(label: "CarWithin.DeclaredJPEG")
+        private let queue: DispatchQueue
         private let lock = NSLock()
         private var active = true
         private var ready = false
@@ -50,6 +54,8 @@ final class DeclaredJPEGOutput {
         private var decodeError: Error?
         private let passthrough: Bool
         private var videoWasReady = false
+        private let pattern: YadeaCalibrationPattern?
+        private let onFailure: (() -> Void)?
         private let state: (String) -> Void
         private let keyframe: () -> Void
 
@@ -66,14 +72,19 @@ final class DeclaredJPEGOutput {
         private var lastDecoderDiagnostic = -Double.infinity
         private var nextFrame = 0.0
 
-        init(passthrough: Bool, state: @escaping (String) -> Void, keyframe: @escaping () -> Void) {
+        init(queue: DispatchQueue, passthrough: Bool, calibration: Bool, onFailure: (() -> Void)?,
+             state: @escaping (String) -> Void, keyframe: @escaping () -> Void) {
+            self.queue = queue
             self.passthrough = passthrough
+            pattern = calibration ? YadeaCalibrationPattern() : nil
+            self.onFailure = onFailure
             self.state = state
             self.keyframe = keyframe
         }
 
         func connect(local: String, target: String, control: UInt16, video: UInt16, rules: DeclaredJPEGProtocol) {
             queue.async { [self] in
+                guard lock.withLock({ active }) else { return }
                 report(CWL("正在连接自定义协议仪表…"))
                 do {
                     let connection = try DeclaredJPEGConnection(local: local, target: target, controlPort: control,
@@ -97,7 +108,7 @@ final class DeclaredJPEGOutput {
                     report(rules.udpControl == true
                         ? CWL("仪表 UDP 已就绪，等待应答 · {1}", [dimensions])
                         : CWL("仪表已连接 · {1}", [dimensions]))
-                    keyframe()
+                    if pattern == nil { keyframe() }
                 } catch { fail(error) }
             }
         }
@@ -192,6 +203,7 @@ final class DeclaredJPEGOutput {
         }
 
         func setBMSOverlay(_ image: CGImage?, configuration: ANTBMSCardConfiguration) {
+            guard pattern == nil else { return }
             queue.async { [self] in canvas.setBMSOverlay(image, configuration: configuration) }
         }
 
@@ -218,9 +230,16 @@ final class DeclaredJPEGOutput {
                 guard now + 0.002 >= nextFrame else { return }
                 nextFrame += frameInterval
                 if nextFrame <= now { nextFrame = now + frameInterval }
-                let (image, refresh) = lock.withLock {
-                    defer { fresh = false }
-                    return (latest, fresh)
+                let (image, refresh): (CVPixelBuffer?, Bool)
+                if let pattern {
+                    image = pattern.render(width: Int(bounds.width), height: Int(bounds.height), time: now)
+                    refresh = true
+                    guard image != nil else { throw TailingError.protocolFailure(CWL("无法生成仪表测试图案。")) }
+                } else {
+                    (image, refresh) = lock.withLock {
+                        defer { fresh = false }
+                        return (latest, fresh)
+                    }
                 }
                 if connection.canSend && !videoWasReady && h264Bitrate != nil {
                     report(CWL("自定义协议收到仪表 UDP 应答"))
@@ -254,7 +273,12 @@ final class DeclaredJPEGOutput {
                 guard let jpeg = canvas.boundedJPEG(image, in: bounds, refresh: refresh,
                                                     byteLimit: frameLimit, qualities: [0.7, 0.5, 0.3, 0.1]) else { return }
                 try connection.send(jpeg)
-                if !announcedFrame { announcedFrame = true; report(CWL("自定义协议仪表正在投屏")) }
+                if !announcedFrame {
+                    announcedFrame = true
+                    report(pattern == nil
+                        ? CWL("自定义协议仪表正在投屏")
+                        : CWL("测试图案发送中 · {1}×{2}", [String(Int(bounds.width)), String(Int(bounds.height))]))
+                }
             } catch H264EncoderError.frameDropped {
                 // VideoToolbox can discard frames under bitrate pressure.
             } catch let error as NinebotSocketError where error.isTransient {
@@ -263,9 +287,9 @@ final class DeclaredJPEGOutput {
         }
 
         private func fail(_ error: Error) {
-            report(CWL("自定义协议仪表连接失败：{1}", [error.localizedDescription]))
             lock.withLock { ready = false }
             close()
+            report(CWL("自定义协议仪表连接失败：{1}", [error.localizedDescription]), failed: true)
         }
 
         private func close() {
@@ -280,10 +304,11 @@ final class DeclaredJPEGOutput {
             lock.withLock { latest = nil }
         }
 
-        private func report(_ message: String) {
+        private func report(_ message: String, failed: Bool = false) {
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.lock.withLock({ self.active }) else { return }
                 self.state(message)
+                if failed { self.onFailure?() }
             }
         }
     }

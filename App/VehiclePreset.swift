@@ -52,16 +52,10 @@ struct VehiclePreset: Codable, Equatable, Identifiable {
 
     fileprivate func validated() throws -> Self {
         let preset = self
-        let parts = preset.address.split(separator: ".").compactMap { UInt8($0) }
-        let privateAddress = parts.count == 4 && (
-            parts[0] == 10 || (parts[0] == 172 && (16...31).contains(parts[1])) ||
-            (parts[0] == 192 && parts[1] == 168))
         guard preset.schemaVersion == 1, preset.revision > 0,
               preset.id.range(of: #"^[a-z0-9][a-z0-9.-]{2,79}$"#, options: .regularExpression) != nil,
               !preset.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              preset.name.count <= 60, privateAddress,
-              parts.map({ String($0) }).joined(separator: ".") == preset.address,
-              parts[3] != 0, parts[3] != 255 else { throw Failure.invalid }
+              preset.name.count <= 60, Self.isPrivateIPv4(preset.address) else { throw Failure.invalid }
         if let repository = preset.updateRepository, repository.range(
             of: #"^https://github\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$"#, options: .regularExpression
         ) == nil { throw Failure.invalid }
@@ -79,6 +73,14 @@ struct VehiclePreset: Codable, Equatable, Identifiable {
                   control > 0, video > 0, preset.declaredSourceCanvas.isSupported else { throw Failure.invalid }
         }
         return preset
+    }
+
+    static func isPrivateIPv4(_ address: String) -> Bool {
+        let parts = address.split(separator: ".").compactMap { UInt8($0) }
+        guard parts.count == 4, parts[3] != 0, parts[3] != 255,
+              parts.map({ String($0) }).joined(separator: ".") == address else { return false }
+        return parts[0] == 10 || (parts[0] == 172 && (16...31).contains(parts[1]))
+            || (parts[0] == 192 && parts[1] == 168)
     }
 
     enum Failure: LocalizedError {

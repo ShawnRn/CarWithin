@@ -8,6 +8,8 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ![CarWithin connection diagram showing playback on iPhone and output to a browser, wireless CarLife, compatible dashboards, or experimental AirPlay.](docs/images/carwithin-connections-en.png)
 
+This development branch includes experimental Yadea instrument output for iOS, starting with the White Shark II 90. See the [connection and calibration guide](docs/yadea-shark-ii-90.md) in Chinese.
+
 ## Download and install
 
 **Official CarWithin downloads:** Get the app from this repository’s GitHub Releases. The release assets contain the APK, IPA, and matching source archives.

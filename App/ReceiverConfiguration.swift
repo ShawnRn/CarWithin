@@ -247,8 +247,13 @@ struct ReceiverConfiguration {
                 throw ConfigurationError(CWL("请输入 ZxMoto 仪表真实的 IPv4 地址和端口。"))
             }
         }
-        if let declaredProtocolOutput, declaredProtocolOutput.address == address {
-            throw ConfigurationError(CWL("仪表地址不能与本机地址相同。"))
+        if let declaredProtocolOutput {
+            guard VehiclePreset.isPrivateIPv4(declaredProtocolOutput.address) else {
+                throw ConfigurationError(CWL("请输入仪表的局域网 IPv4 地址。"))
+            }
+            guard declaredProtocolOutput.address != address else {
+                throw ConfigurationError(CWL("仪表地址不能与本机地址相同。"))
+            }
         }
         if let carLinkHeadUnitAddress, !Self.validCarLinkAddress(carLinkHeadUnitAddress) || carLinkHeadUnitAddress == address {
             throw ConfigurationError(CWL("请输入 CarLink 车机的 IPv4 地址。"))

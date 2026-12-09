@@ -123,6 +123,7 @@ import Foundation
         try loopback(rules, expectedPacket: packets[1])
 
         try verifyParameterizedFraming()
+        try verifyYadea()
 
         var update = try JSONSerialization.jsonObject(with: JSONEncoder().encode(declared)) as! [String: Any]
         update["revision"] = 3
@@ -142,7 +143,7 @@ import Foundation
         for entry in try store.load() { try store.remove(entry.id) }
         let remaining = try store.load()
         precondition(remaining.isEmpty)
-        print("PASS: exported presets, source canvas compatibility, lossy store upgrade safety, simulated GitHub OTA, digest verification, source pinning, downgrade rejection, schema guard, grouped presets, GitHub URL fallback, declared protocol TCP/UDP loopback, parameterized framing, OTA confirmation, and removal")
+        print("PASS: exported presets, source canvas compatibility, lossy store upgrade safety, simulated GitHub OTA, digest verification, source pinning, downgrade rejection, schema guard, grouped presets, GitHub URL fallback, declared protocol TCP/UDP loopback, parameterized framing, Yadea startup/heartbeat/stop and JPEG UDP loopback, OTA confirmation, and removal")
     }
 
     static func verifyParameterizedFraming() throws {
@@ -249,7 +250,111 @@ import Foundation
         precondition(done.wait(timeout: .now() + 2) == .success)
     }
 
+    static func verifyYadea() throws {
+        for profile in YadeaInstrumentProfile.allCases {
+            let preset = profile.preset(address: YadeaInstrumentProfile.defaultAddress)
+            let decoded = try VehiclePreset.decode(JSONEncoder().encode(preset))
+            precondition(decoded == preset)
+        }
+        let preset = YadeaInstrumentProfile.sharkII90.preset(address: YadeaInstrumentProfile.defaultAddress)
+        precondition(preset.declaredSourceCanvas == .init(width: 960, height: 384))
+        precondition(preset.controlPort == 8888 && preset.videoPort == 8889)
+        let rules = preset.protocolRules!
+        let jpeg = Data("123456789".utf8)
+        let expected = try DeclaredJPEGProtocol.bytes(
+            "59 44 3C 00 00 00 25 12 00 00 00 1D 37 4B 00 09 00 00 00 01 00 00 00 09 "
+            + "00 00 00 00 23 45 67 89 31 32 33 34 35 36 37 38 39 5A 4B 4A"
+        )
+        var packets: [Data] = []
+        var packetSequence: UInt32 = 0
+        let packetizer = try rules.packetizer()
+        try packetizer.send(jpeg, sequence: 1, packetSequence: &packetSequence,
+                            timestamp: 0x23456789, keyframe: false) { packets.append($0) }
+        precondition(packets == [expected])
+        packets.removeAll()
+        try packetizer.send(Data(repeating: 1, count: 1435), sequence: 1) { packets.append($0) }
+        precondition(packets.map(\.count) == [1469, 36])
+        precondition(packets[0][12..<14].elementsEqual(packets[1][12..<14]))
+        packets.removeAll()
+        let oversized = Data(count: rules.frameLimit + 1)
+        try packetizer.send(oversized, sequence: 1) { packets.append($0) }
+        precondition(packets.isEmpty)
+
+        try withLoopback { loopback, listener, udp, port in
+            let start = try DeclaredJPEGProtocol.bytes("59 44 3C 00 00 00 10 10 00 00 00 08 05 9A F0 FF 00 00 05 9A 91 4B 4A")
+            let end = try DeclaredJPEGProtocol.bytes("59 44 3C 00 00 00 10 13 00 00 00 08 02 FF FF FF FF FF FF FF 62 4B 4A")
+            let status = try DeclaredJPEGProtocol.bytes("59 44 4C 00 00 00 08 2F 00 00 00 00 00 4B 4A")
+            let reply = try DeclaredJPEGProtocol.bytes("59 44 4C 00 00 00 10 20 00 00 00 08 03 C0 01 80 00 00 00 0C 00 4B 4A")
+            let done = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                defer { done.signal() }
+                do {
+                    let peer = try listener.accept(remoteIP: loopback)
+                    defer { peer.close() }
+                    let startPair = try peer.readExactly(46, timeout: 3)
+                    precondition(startPair[7] == 0x1F && startPair.suffix(23).elementsEqual(start))
+                    try peer.write(status + reply.prefix(10))
+                    try peer.write(Data(reply.dropFirst(10)))
+                    let heartbeat = try peer.readExactly(23, timeout: 3)
+                    precondition(heartbeat[7] == 0x1F)
+                    precondition(heartbeat[20] == heartbeat[2..<20].reduce(UInt8(0), &+))
+                    let endRequest = try peer.readExactly(23, timeout: 3)
+                    precondition(endRequest == end)
+                } catch { fatalError(error.localizedDescription) }
+            }
+            let connection = try DeclaredJPEGConnection(local: loopback, target: loopback,
+                controlPort: listener.localPort, videoPort: port, rules: rules)
+            let display = try connection.start { true }
+            precondition(display == .init(width: 960, height: 384, fps: 12))
+            try connection.checkHeartbeat()
+            try connection.send(jpeg)
+            var buffer = [UInt8](repeating: 0, count: 1472)
+            let received = recv(udp, &buffer, buffer.count, 0)
+            precondition(received == expected.count && buffer.prefix(28).elementsEqual(expected.prefix(28)))
+            precondition(buffer[32..<41].elementsEqual(jpeg))
+            precondition(buffer[41] == buffer[2..<41].reduce(UInt8(0), &+))
+            connection.finish()
+            precondition(done.wait(timeout: .now() + 2) == .success)
+        }
+    }
+
     static func loopback(_ rules: DeclaredJPEGProtocol, expectedPacket: Data) throws {
+        try withLoopback { loopback, listener, udp, port in
+            let done = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                defer { done.signal() }
+                do {
+                    let peer = try listener.accept(remoteIP: loopback)
+                    defer { peer.close() }
+                    for (command, reply): (UInt8, [UInt8]) in [(0x10, [0xA3, 0x11, 0x03, 0xC0, 0x01, 0xE0, 10]),
+                                                               (0x20, [0xA3, 0x21]), (0x30, [])] {
+                        let message = try peer.readExactly(2, timeout: 3)
+                        precondition(message == Data([0xA3, command]))
+                        if !reply.isEmpty { try peer.write(Data(reply)) }
+                    }
+                } catch { fatalError(error.localizedDescription) }
+            }
+            let connection = try DeclaredJPEGConnection(local: loopback, target: loopback,
+                controlPort: listener.localPort, videoPort: port, rules: rules)
+            let display = try connection.start { true }
+            precondition(display.width == 960)
+            try connection.send(Data(repeating: 3, count: 1025))
+            var buffer = [UInt8](repeating: 0, count: 1452)
+            let first = recv(udp, &buffer, buffer.count, 0)
+            precondition(first == 1037)
+            let second = recv(udp, &buffer, buffer.count, 0)
+            precondition(second == expectedPacket.count)
+            var expected = expectedPacket
+            expected.replaceSubrange(2..<6, with: [0, 0, 0, 0])
+            precondition(Data(buffer.prefix(second)) == expected)
+            Thread.sleep(forTimeInterval: 1.05)
+            try connection.checkHeartbeat()
+            connection.finish()
+            precondition(done.wait(timeout: .now() + 2) == .success)
+        }
+    }
+
+    static func withLoopback(_ body: (String, TailingSocket, Int32, UInt16) throws -> Void) throws {
         let loopback = "127.0.0.1"
         let listener = try TailingSocket.listening(localIP: loopback, port: 0)
         defer { listener.close() }
@@ -269,36 +374,6 @@ import Foundation
         precondition(bound)
         var timeout = timeval(tv_sec: 2, tv_usec: 0)
         precondition(setsockopt(udp, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size)) == 0)
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
-            defer { done.signal() }
-            do {
-                let peer = try listener.accept(remoteIP: loopback)
-                defer { peer.close() }
-                for (command, reply): (UInt8, [UInt8]) in [(0x10, [0xA3, 0x11, 0x03, 0xC0, 0x01, 0xE0, 10]),
-                                                           (0x20, [0xA3, 0x21]), (0x30, [])] {
-                    let message = try peer.readExactly(2, timeout: 3)
-                    precondition(message == Data([0xA3, command]))
-                    if !reply.isEmpty { try peer.write(Data(reply)) }
-                }
-            } catch { fatalError(error.localizedDescription) }
-        }
-        let connection = try DeclaredJPEGConnection(local: loopback, target: loopback,
-            controlPort: listener.localPort, videoPort: UInt16(bigEndian: address.sin_port), rules: rules)
-        let display = try connection.start { true }
-        precondition(display.width == 960)
-        try connection.send(Data(repeating: 3, count: 1025))
-        var buffer = [UInt8](repeating: 0, count: 1452)
-        let first = recv(udp, &buffer, buffer.count, 0)
-        precondition(first == 1037)
-        let second = recv(udp, &buffer, buffer.count, 0)
-        precondition(second == expectedPacket.count)
-        var expected = expectedPacket
-        expected.replaceSubrange(2..<6, with: [0, 0, 0, 0])
-        precondition(Data(buffer.prefix(second)) == expected)
-        Thread.sleep(forTimeInterval: 1.05)
-        try connection.checkHeartbeat()
-        connection.finish()
-        precondition(done.wait(timeout: .now() + 2) == .success)
+        try body(loopback, listener, udp, UInt16(bigEndian: address.sin_port))
     }
 }

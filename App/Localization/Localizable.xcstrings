@@ -1,6 +1,105 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "雅迪": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yadea"
+          }
+        }
+      }
+    },
+    "雅迪 4.3 寸": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yadea 4.3-inch"
+          }
+        }
+      }
+    },
+    "雅迪 5 寸": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yadea 5-inch"
+          }
+        }
+      }
+    },
+    "雅迪 6 寸": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yadea 6-inch"
+          }
+        }
+      }
+    },
+    "雅迪 7 寸星舰": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yadea Starship 7-inch"
+          }
+        }
+      }
+    },
+    "雅迪白鲨二代 90": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yadea White Shark II 90"
+          }
+        }
+      }
+    },
+    "先在仪表打开投屏，在 iPhone 加入仪表 Wi-Fi，再启动本机 CarPlay。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open projection on the instrument, join its Wi-Fi on iPhone, then start Local CarPlay."
+          }
+        }
+      }
+    },
+    "请输入仪表的局域网 IPv4 地址。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the instrument’s private IPv4 address."
+          }
+        }
+      }
+    },
+    "无法生成仪表测试图案。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not generate the instrument test pattern."
+          }
+        }
+      }
+    },
     "可将触发条件改为「无线局域网」，选定车辆 Wi-Fi，再添加 CarWithin 的「启动本机 CarPlay」。动作会沿用 App 当前选中的输出档位。": {
       "extractionState": "manual",
       "localizations": {

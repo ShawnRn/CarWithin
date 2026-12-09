@@ -125,6 +125,18 @@ final class NativeReceiver {
     /// immutable and reused by the instrument encoder until the next update.
     private let declaredJPEG = DeclaredJPEGOutput()
 
+    func startYadeaCalibration(local: String, preset: VehiclePreset,
+                               state: @escaping (String) -> Void, failed: @escaping () -> Void) {
+        queue.async { [weak self] in
+            self?.declaredJPEG.start(local: local, preset: preset, calibration: true, onFailure: failed,
+                                     state: state, keyframe: {})
+        }
+    }
+
+    func stopYadeaCalibration() {
+        queue.async { [weak self] in self?.declaredJPEG.stop() }
+    }
+
     func setBMSOverlay(_ image: CGImage?, configuration: ANTBMSCardConfiguration) {
         queue.async { [weak self] in
             guard let self else { return }
