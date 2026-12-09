@@ -1,0 +1,110 @@
+{
+  "address" : "192.168.7.1",
+  "controlPort" : 8888,
+  "engine" : "declared-jpeg-v1",
+  "experimental" : true,
+  "id" : "carwithin.yadea-shark-ii-90",
+  "name" : "雅迪白鲨二代 90",
+  "protocolRules" : {
+    "chunkBytes" : 1434,
+    "coalesceStartWrites" : true,
+    "displayReply" : {
+      "bigEndian" : true,
+      "fpsOffset" : 19,
+      "heightOffset" : 14,
+      "step" : 1,
+      "widthOffset" : 12
+    },
+    "end" : {
+      "sendHex" : "59 44 3C 00 00 00 10 13 00 00 00 08 02 FF FF FF FF FF FF FF 62 4B 4A"
+    },
+    "frameLimit" : 81920,
+    "heartbeat" : {
+      "exchange" : {
+        "sendHex" : "",
+        "sendTemplate" : [
+          "hex:59 44 3C 00 00 00 10 1F 00 00 00 08",
+          "u8:year",
+          "u8:month",
+          "u8:day",
+          "u8:hour",
+          "u8:minute",
+          "u8:second",
+          "hex:FF FF",
+          "u8:packetSum8@2",
+          "hex:4B 4A"
+        ]
+      },
+      "intervalMilliseconds" : 1000
+    },
+    "initialSequence" : 1,
+    "output" : {
+      "fps" : 10,
+      "height" : 384,
+      "width" : 960
+    },
+    "packetHeader" : [
+      "hex:59 44 3C",
+      "u32be:chunkBytes+28",
+      "hex:12",
+      "u32be:chunkBytes+20",
+      "u16le:frameCRC16Modbus",
+      "u16be:chunkBytes",
+      "u32be:frame",
+      "u32be:frameBytes",
+      "u32be:offset",
+      "u32be:timestamp"
+    ],
+    "packetTrailer" : [
+      "u8:packetSum8@2",
+      "hex:4B 4A"
+    ],
+    "start" : [
+      {
+        "sendHex" : "",
+        "sendTemplate" : [
+          "hex:59 44 3C 00 00 00 10 1F 00 00 00 08",
+          "u8:year",
+          "u8:month",
+          "u8:day",
+          "u8:hour",
+          "u8:minute",
+          "u8:second",
+          "hex:FF FF",
+          "u8:packetSum8@2",
+          "hex:4B 4A"
+        ]
+      },
+      {
+        "reply" : {
+          "bytes" : 23,
+          "lengthField" : {
+            "bigEndian" : true,
+            "bytes" : 4,
+            "headerBytes" : 7,
+            "offset" : 3
+          },
+          "match" : [
+            {
+              "hex" : "20",
+              "offset" : 7
+            }
+          ],
+          "minimumBytes" : true,
+          "prefixHex" : "59 44 4C",
+          "suffixHex" : "4B 4A"
+        },
+        "sendHex" : "59 44 3C 00 00 00 10 10 00 00 00 08 05 9A F0 FF 00 00 05 9A 91 4B 4A"
+      }
+    ],
+    "startTimeoutMilliseconds" : 8000,
+    "version" : 1
+  },
+  "revision" : 1,
+  "schemaVersion" : 1,
+  "sourceCanvas" : {
+    "height" : 384,
+    "width" : 960
+  },
+  "videoPort" : 8889
+}
